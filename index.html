@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>語句重組挑戰 - 完整題庫隨機版 (藍色系)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=BiauKai&display=swap'); 
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #F0F9FF; /* 藍色系背景 */
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 詞卡樣式 */
+        .word-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 #0EA5E9; /* Sky-500 color shadow */
+            touch-action: manipulation;
+        }
+        .word-card:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #0EA5E9;
+        }
+        
+        /* 動畫效果 */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes swing {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(10deg); }
+            50% { transform: rotate(0deg); }
+            75% { transform: rotate(-10deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .animate-swing {
+            animation: swing 2s infinite ease-in-out;
+            transform-origin: top center;
+        }
+
+        /* 注音專用排版 */
+        .zhuyin-box {
+            display: inline-flex;
+            align-items: center;
+            height: 100%;
+            margin: 0 1px;
+        }
+        .zhuyin-char {
+            font-size: 1.8rem;
+            line-height: 1;
+            color: #333;
+            margin-right: 2px;
+            font-weight: 500;
+        }
+        .zhuyin-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.75rem;
+            line-height: 1;
+            color: #555;
+            position: relative;
+            width: 14px; 
+            font-family: "BiauKai", "DFKai-SB", serif;
+        }
+        /* 輕聲 */
+        .tone-light {
+            position: absolute;
+            top: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-weight: bold;
+        }
+        /* 二三四聲 (側邊) */
+        .tone-mark-side {
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- SVG Icons ---
+        const IconHome = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>;
+        const IconArrowLeft = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>;
+        const IconVolume2 = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>;
+        const IconRefreshCcw = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M3 2v6h6"></path><path d="M21 12A9 9 0 0 0 6 5.3L3 8"></path><path d="M21 22v-6h-6"></path><path d="M3 12a9 9 0 0 0 15 16.7l3-2.7"></path></svg>;
+        const IconCheck = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"></polyline></svg>;
+        const IconArrowRight = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>;
+        const IconMedal = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>;
+
+        // --- 核心元件 ---
+
+        const ZhuyinChar = ({ char, zhuyinList }) => {
+            let symbols = [];
+            let tone = "";
+            if (Array.isArray(zhuyinList)) {
+                const raw = zhuyinList.length === 1 ? zhuyinList[0].split('') : zhuyinList;
+                const tones = ["˙", "ˊ", "ˇ", "ˋ"];
+                const lastChar = raw[raw.length - 1];
+                const firstChar = raw[0];
+                if (tones.includes(lastChar)) {
+                    tone = lastChar;
+                    symbols = raw.slice(0, -1);
+                } else if (firstChar === "˙") {
+                    tone = "˙";
+                    symbols = raw.slice(1);
+                } else {
+                    symbols = raw;
+                }
+            }
+            return (
+                <div className="zhuyin-box">
+                    <span className="zhuyin-char">{char}</span>
+                    <div className="zhuyin-col">
+                        {tone === "˙" && <span className="tone-light">˙</span>}
+                        {symbols.map((s, i) => <span key={i}>{s}</span>)}
+                        {(tone === "ˊ" || tone === "ˇ" || tone === "ˋ") && (
+                            <span className="tone-mark-side">{tone}</span>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const cleanTextForSpeech = (text) => {
+            return text.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '');
+        };
+
+        const WordBlock = ({ segment, grade, onClick, disabled, isSelected }) => {
+            const handleSpeak = (e) => {
+                e.stopPropagation();
+                if ('speechSynthesis' in window) {
+                    const textToSpeak = cleanTextForSpeech(segment.text);
+                    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                    utterance.lang = 'zh-TW';
+                    utterance.rate = 0.9;
+                    window.speechSynthesis.speak(utterance);
+                }
+                if (!disabled && onClick) onClick();
+            };
+
+            return (
+                <button
+                    onClick={handleSpeak}
+                    disabled={disabled}
+                    className={`
+                        word-card relative m-1.5 px-3 py-2 rounded-xl border-2 flex items-center justify-center
+                        bg-white hover:bg-sky-50 active:scale-95 transition-transform
+                        ${disabled ? 'opacity-0 pointer-events-none' : 'cursor-pointer'}
+                        ${isSelected ? 'border-sky-400 bg-sky-100' : 'border-sky-300'}
+                    `}
+                >
+                    {(grade <= 2 && segment.chars) ? (
+                        <div className="flex">
+                            {segment.chars.map((c, i) => (
+                                <ZhuyinChar key={i} char={c.c} zhuyinList={c.z} />
+                            ))}
+                        </div>
+                    ) : (
+                        <span className="text-xl md:text-2xl font-medium tracking-wide text-gray-800">{segment.text}</span>
+                    )}
+                </button>
+            );
+        };
+
+        const LevelCompleteModal = ({ onNext, onHome, isFinal }) => (
+            <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-pop-in">
+                <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border-4 border-sky-400 flex flex-col items-center relative overflow-hidden">
+                    <div className="absolute inset-0 bg-sky-50 opacity-50"></div>
+                    <div className="relative mt-2 mb-6 z-10">
+                        {isFinal ? (
+                            <div className="text-6xl animate-bounce">🏆</div>
+                        ) : (
+                            <div className="text-6xl animate-swing origin-top">🥇</div>
+                        )}
+                    </div>
+                    <h2 className="text-3xl font-bold text-gray-800 mb-2 z-10 relative">
+                        {isFinal ? "恭喜全數過關！" : "挑戰成功！"}
+                    </h2>
+                    <p className="text-sky-600 font-medium mb-8 text-lg z-10 relative text-center">
+                        {isFinal ? "你真是太厲害了，完成所有挑戰！" : "你真棒！準備好迎接下一題了嗎？"}
+                    </p>
+                    <div className="flex gap-4 w-full z-10 relative">
+                        <button 
+                            onClick={onHome}
+                            className="flex-1 py-3 px-4 rounded-xl border-2 border-gray-300 text-gray-600 font-bold hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
+                        >
+                            <IconHome size={20}/> 回主選單
+                        </button>
+                        {!isFinal && (
+                            <button 
+                                onClick={onNext}
+                                className="flex-1 py-3 px-4 rounded-xl bg-sky-500 text-white font-bold hover:bg-sky-600 shadow-lg shadow-sky-200 transition-transform active:scale-95 flex items-center justify-center gap-2"
+                            >
+                                下一題 <IconArrowRight size={20}/>
+                            </button>
+                        )}
+                         {isFinal && (
+                             <button 
+                                onClick={() => window.location.reload()}
+                                className="flex-1 py-3 px-4 rounded-xl bg-sky-500 text-white font-bold hover:bg-sky-600 shadow-lg shadow-sky-200 transition-transform active:scale-95 flex items-center justify-center gap-2"
+                            >
+                                再玩一次 <IconRefreshCcw size={20}/>
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+
+        // --- 完整題庫資料 (手動擴充以涵蓋文件中的所有句型) ---
+        const GAME_DATA = {
+            1: {
+                basic: [
+                    { pattern: "S+V", fullText: "小狗跑。", segments: [{text:"小狗", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"狗",z:["ㄍㄡˇ"]}]},{text:"跑", chars:[{c:"跑",z:["ㄆㄠˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V", fullText: "小鳥飛。", segments: [{text:"小鳥", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"鳥",z:["ㄋㄧㄠˇ"]}]},{text:"飛", chars:[{c:"飛",z:["ㄈㄟ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V", fullText: "弟弟哭。", segments: [{text:"弟弟", chars:[{c:"弟",z:["ㄉㄧˋ"]},{c:"弟",z:["˙ㄉㄧ"]}]},{text:"哭", chars:[{c:"哭",z:["ㄎㄨ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O", fullText: "我吃飯。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"吃飯", chars:[{c:"吃",z:["ㄔ"]},{c:"飯",z:["ㄈㄢˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O", fullText: "妹妹喝水。", segments: [{text:"妹妹", chars:[{c:"妹",z:["ㄇㄟˋ"]},{c:"妹",z:["˙ㄇㄟ"]}]},{text:"喝水", chars:[{c:"喝",z:["ㄏㄜ"]},{c:"水",z:["ㄕㄨㄟˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O", fullText: "爸爸開車。", segments: [{text:"爸爸", chars:[{c:"爸",z:["ㄅㄚ"]},{c:"爸",z:["˙ㄅㄚ"]}]},{text:"開車", chars:[{c:"開",z:["ㄎㄞ"]},{c:"車",z:["ㄔㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V", fullText: "我去學校上課。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"去", chars:[{c:"去",z:["ㄑㄩˋ"]}]},{text:"學校", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"校",z:["ㄒㄧㄠˋ"]}]},{text:"上課", chars:[{c:"上",z:["ㄕㄤˋ"]},{c:"課",z:["ㄎㄜˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V", fullText: "媽媽回家煮飯。", segments: [{text:"媽媽", chars:[{c:"媽",z:["ㄇㄚ"]},{c:"媽",z:["˙ㄇㄚ"]}]},{text:"回家", chars:[{c:"回",z:["ㄏㄨㄟˊ"]},{c:"家",z:["ㄐㄧㄚ"]}]},{text:"煮飯", chars:[{c:"煮",z:["ㄓㄨˇ"]},{c:"飯",z:["ㄈㄢˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C", fullText: "我吃飽了。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"吃飽", chars:[{c:"吃",z:["ㄔ"]},{c:"飽",z:["ㄅㄠˇ"]}]},{text:"了", chars:[{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C", fullText: "衣服穿好了。", segments: [{text:"衣服", chars:[{c:"衣",z:["ㄧ"]},{c:"服",z:["ㄈㄨˊ"]}]},{text:"穿好了", chars:[{c:"穿",z:["ㄔㄨㄢ"]},{c:"好",z:["ㄏㄠˇ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C", fullText: "手洗乾淨了。", segments: [{text:"手", chars:[{c:"手",z:["ㄕㄡˇ"]}]},{text:"洗", chars:[{c:"洗",z:["ㄒㄧˇ"]}]},{text:"乾淨", chars:[{c:"乾",z:["ㄍㄢ"]},{c:"淨",z:["ㄐㄧㄥˋ"]}]},{text:"了", chars:[{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句", fullText: "我是學生。", segments: [{text:"我是", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"是",z:["ㄕˋ"]}]},{text:"學生", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"生",z:["ㄕㄥ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句", fullText: "這是鉛筆。", segments: [{text:"這", chars:[{c:"這",z:["ㄓㄜˋ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"鉛筆", chars:[{c:"鉛",z:["ㄑㄧㄢ"]},{c:"筆",z:["ㄅㄧˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A", fullText: "水很冷。", segments: [{text:"水", chars:[{c:"水",z:["ㄕㄨㄟˇ"]}]},{text:"很冷", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"冷",z:["ㄌㄥˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A", fullText: "糖果很甜。", segments: [{text:"糖果", chars:[{c:"糖",z:["ㄊㄤˊ"]},{c:"果",z:["ㄍㄨㄛˇ"]}]},{text:"很甜", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"甜",z:["ㄊㄧㄢˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句", fullText: "桌上有書。", segments: [{text:"桌上", chars:[{c:"桌",z:["ㄓㄨㄛ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"書", chars:[{c:"書",z:["ㄕㄨ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句", fullText: "地上有球。", segments: [{text:"地上", chars:[{c:"地",z:["ㄉㄧˋ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"球", chars:[{c:"球",z:["ㄑㄧㄡˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句", fullText: "把門關上。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"門", chars:[{c:"門",z:["ㄇㄣˊ"]}]},{text:"關上", chars:[{c:"關",z:["ㄍㄨㄢ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句", fullText: "把手舉高。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"手", chars:[{c:"手",z:["ㄕㄡˇ"]}]},{text:"舉高", chars:[{c:"舉",z:["ㄐㄩˇ"]},{c:"高",z:["ㄍㄠ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "話題句", fullText: "蘋果，我要吃。", segments: [{text:"蘋果", chars:[{c:"蘋",z:["ㄆㄧㄥˊ"]},{c:"果",z:["ㄍㄨㄛˇ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"我要", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"要",z:["ㄧㄠˋ"]}]},{text:"吃", chars:[{c:"吃",z:["ㄔ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] }
+                ],
+                advanced: [
+                    { pattern: "S+V (進階)", fullText: "小狗在跑。", segments: [{text:"小狗", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"狗",z:["ㄍㄡˇ"]}]},{text:"在", chars:[{c:"在",z:["ㄗㄞˋ"]}]},{text:"跑", chars:[{c:"跑",z:["ㄆㄠˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (進階)", fullText: "小鳥飛走了。", segments: [{text:"小鳥", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"鳥",z:["ㄋㄧㄠˇ"]}]},{text:"飛走了", chars:[{c:"飛",z:["ㄈㄟ"]},{c:"走",z:["ㄗㄡˇ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O (進階)", fullText: "我吃午餐。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"吃", chars:[{c:"吃",z:["ㄔ"]}]},{text:"午餐", chars:[{c:"午",z:["ㄨˇ"]},{c:"餐",z:["ㄘㄢ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O (進階)", fullText: "妹妹喝牛奶。", segments: [{text:"妹妹", chars:[{c:"妹",z:["ㄇㄟˋ"]},{c:"妹",z:["˙ㄇㄟ"]}]},{text:"喝", chars:[{c:"喝",z:["ㄏㄜ"]}]},{text:"牛奶", chars:[{c:"牛",z:["ㄋㄧㄡˊ"]},{c:"奶",z:["ㄋㄞˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (進階)", fullText: "我去學校上課。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"去", chars:[{c:"去",z:["ㄑㄩˋ"]}]},{text:"學校", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"校",z:["ㄒㄧㄠˋ"]}]},{text:"上課", chars:[{c:"上",z:["ㄕㄤˋ"]},{c:"課",z:["ㄎㄜˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (進階)", fullText: "媽媽回家準備晚餐。", segments: [{text:"媽媽", chars:[{c:"媽",z:["ㄇㄚ"]},{c:"媽",z:["˙ㄇㄚ"]}]},{text:"回家", chars:[{c:"回",z:["ㄏㄨㄟˊ"]},{c:"家",z:["ㄐㄧㄚ"]}]},{text:"準備", chars:[{c:"準",z:["ㄓㄨㄣˇ"]},{c:"備",z:["ㄅㄟˋ"]}]},{text:"晚餐", chars:[{c:"晚",z:["ㄨㄢˇ"]},{c:"餐",z:["ㄘㄢ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (進階)", fullText: "我已經吃飽了。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"已經", chars:[{c:"已",z:["ㄧˇ"]},{c:"經",z:["ㄐㄧㄥ"]}]},{text:"吃飽了", chars:[{c:"吃",z:["ㄔ"]},{c:"飽",z:["ㄅㄠˇ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (進階)", fullText: "手洗得乾乾淨淨。", segments: [{text:"手", chars:[{c:"手",z:["ㄕㄡˇ"]}]},{text:"洗得", chars:[{c:"洗",z:["ㄒㄧˇ"]},{c:"得",z:["˙ㄉㄜ"]}]},{text:"乾乾淨淨", chars:[{c:"乾",z:["ㄍㄢ"]},{c:"乾",z:["ㄍㄢ"]},{c:"淨",z:["ㄐㄧㄥˋ"]},{c:"淨",z:["ㄐㄧㄥˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (是字句/進階)", fullText: "太陽慢慢出來了。", segments: [{text:"太陽", chars:[{c:"太",z:["ㄊㄞˋ"]},{c:"陽",z:["ㄧㄤˊ"]}]},{text:"慢慢", chars:[{c:"慢",z:["ㄇㄢˋ"]},{c:"慢",z:["ㄇㄢˋ"]}]},{text:"出來了", chars:[{c:"出",z:["ㄔㄨ"]},{c:"來",z:["ㄌㄞˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (是字句/進階)", fullText: "天慢慢黑了。", segments: [{text:"天", chars:[{c:"天",z:["ㄊㄧㄢ"]}]},{text:"慢慢", chars:[{c:"慢",z:["ㄇㄢˋ"]},{c:"慢",z:["ㄇㄢˋ"]}]},{text:"黑了", chars:[{c:"黑",z:["ㄏㄟ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句 (進階)", fullText: "我是國小學生。", segments: [{text:"我是", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"是",z:["ㄕˋ"]}]},{text:"國小", chars:[{c:"國",z:["ㄍㄨㄛˊ"]},{c:"小",z:["ㄒㄧㄠˇ"]}]},{text:"學生", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"生",z:["ㄕㄥ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句 (進階)", fullText: "這是一支鉛筆。", segments: [{text:"這", chars:[{c:"這",z:["ㄓㄜˋ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"一支", chars:[{c:"一",z:["ㄧ"]},{c:"支",z:["ㄓ"]}]},{text:"鉛筆", chars:[{c:"鉛",z:["ㄑㄧㄢ"]},{c:"筆",z:["ㄅㄧˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A (進階)", fullText: "花聞起來很香。", segments: [{text:"花", chars:[{c:"花",z:["ㄏㄨㄚ"]}]},{text:"聞起來", chars:[{c:"聞",z:["ㄨㄣˊ"]},{c:"起",z:["ㄑㄧˇ"]},{c:"來",z:["ㄌㄞˊ"]}]},{text:"很香", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"香",z:["ㄒㄧㄤ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A (進階)", fullText: "這條路很長。", segments: [{text:"這條", chars:[{c:"這",z:["ㄓㄜˋ"]},{c:"條",z:["ㄊㄧㄠˊ"]}]},{text:"路", chars:[{c:"路",z:["ㄌㄨˋ"]}]},{text:"很長", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"長",z:["ㄔㄤˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句 (進階)", fullText: "桌上有一本書。", segments: [{text:"桌上", chars:[{c:"桌",z:["ㄓㄨㄛ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"一本", chars:[{c:"一",z:["ㄧ"]},{c:"本",z:["ㄅㄣˇ"]}]},{text:"書", chars:[{c:"書",z:["ㄕㄨ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句 (進階)", fullText: "書包裡有兩支筆。", segments: [{text:"書包裡", chars:[{c:"書",z:["ㄕㄨ"]},{c:"包",z:["ㄅㄠ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"兩支", chars:[{c:"兩",z:["ㄌㄧㄤˇ"]},{c:"支",z:["ㄓ"]}]},{text:"筆", chars:[{c:"筆",z:["ㄅㄧˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句 (進階)", fullText: "把書拿過來。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"書", chars:[{c:"書",z:["ㄕㄨ"]}]},{text:"拿過來", chars:[{c:"拿",z:["ㄋㄚˊ"]},{c:"過",z:["ㄍㄨㄛˋ"]},{c:"來",z:["ㄌㄞˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句 (進階)", fullText: "把門輕輕關上。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"門", chars:[{c:"門",z:["ㄇㄣˊ"]}]},{text:"輕輕", chars:[{c:"輕",z:["ㄑㄧㄥ"]},{c:"輕",z:["ㄑㄧㄥ"]}]},{text:"關上", chars:[{c:"關",z:["ㄍㄨㄢ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] }
+                ]
+            },
+            2: {
+                basic: [
+                    { pattern: "S+V+O (擴展)", fullText: "我畫一張圖。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"畫", chars:[{c:"畫",z:["ㄏㄨㄚˋ"]}]},{text:"一張", chars:[{c:"一",z:["ㄧ"]},{c:"張",z:["ㄓㄤ"]}]},{text:"圖", chars:[{c:"圖",z:["ㄊㄨˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O (擴展)", fullText: "老師說一個故事。", segments: [{text:"老師", chars:[{c:"老",z:["ㄌㄠˇ"]},{c:"師",z:["ㄕ"]}]},{text:"說", chars:[{c:"說",z:["ㄕㄨㄛ"]}]},{text:"一個", chars:[{c:"一",z:["ㄧ"]},{c:"個",z:["˙ㄍㄜ"]}]},{text:"故事", chars:[{c:"故",z:["ㄍㄨˋ"]},{c:"事",z:["ㄕˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (順序)", fullText: "我們排隊進教室。", segments: [{text:"我們", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"們",z:["˙ㄇㄣ"]}]},{text:"排隊", chars:[{c:"排",z:["ㄆㄞˊ"]},{c:"隊",z:["ㄉㄨㄟˋ"]}]},{text:"進", chars:[{c:"進",z:["ㄐㄧㄣˋ"]}]},{text:"教室", chars:[{c:"教",z:["ㄐㄧㄠˋ"]},{c:"室",z:["ㄕˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (順序)", fullText: "爸爸開車去上班。", segments: [{text:"爸爸", chars:[{c:"爸",z:["ㄅㄚ"]},{c:"爸",z:["˙ㄅㄚ"]}]},{text:"開車", chars:[{c:"開",z:["ㄎㄞ"]},{c:"車",z:["ㄔㄜ"]}]},{text:"去", chars:[{c:"去",z:["ㄑㄩˋ"]}]},{text:"上班", chars:[{c:"上",z:["ㄕㄤˋ"]},{c:"班",z:["ㄅㄢ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (趨向)", fullText: "球滾下來了。", segments: [{text:"球", chars:[{c:"球",z:["ㄑㄧㄡˊ"]}]},{text:"滾", chars:[{c:"滾",z:["ㄍㄨㄣˇ"]}]},{text:"下來了", chars:[{c:"下",z:["ㄒㄧㄚˋ"]},{c:"來",z:["ㄌㄞˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (趨向)", fullText: "小貓跑過來了。", segments: [{text:"小貓", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"貓",z:["ㄇㄠ"]}]},{text:"跑", chars:[{c:"跑",z:["ㄆㄠˇ"]}]},{text:"過來了", chars:[{c:"過",z:["ㄍㄨㄛˋ"]},{c:"來",z:["ㄌㄞˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (變化)", fullText: "天黑了。", segments: [{text:"天", chars:[{c:"天",z:["ㄊㄧㄢ"]}]},{text:"黑了", chars:[{c:"黑",z:["ㄏㄟ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (變化)", fullText: "雨停了。", segments: [{text:"雨", chars:[{c:"雨",z:["ㄩˇ"]}]},{text:"停了", chars:[{c:"停",z:["ㄊㄧㄥˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句", fullText: "狗是動物。", segments: [{text:"狗", chars:[{c:"狗",z:["ㄍㄡˇ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"動物", chars:[{c:"動",z:["ㄉㄨㄥˋ"]},{c:"物",z:["ㄨˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句", fullText: "我們是同學。", segments: [{text:"我們", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"們",z:["˙ㄇㄣ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"同學", chars:[{c:"同",z:["ㄊㄨㄥˊ"]},{c:"學",z:["ㄒㄩㄝˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A", fullText: "這件衣服很漂亮。", segments: [{text:"這件", chars:[{c:"這",z:["ㄓㄜˋ"]},{c:"件",z:["ㄐㄧㄢˋ"]}]},{text:"衣服", chars:[{c:"衣",z:["ㄧ"]},{c:"服",z:["ㄈㄨˊ"]}]},{text:"很漂亮", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"漂",z:["ㄆㄧㄠˋ"]},{c:"亮",z:["ㄌㄧㄤˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A", fullText: "風很涼。", segments: [{text:"風", chars:[{c:"風",z:["ㄈㄥ"]}]},{text:"很涼", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"涼",z:["ㄌㄧㄤˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句", fullText: "教室裡有學生。", segments: [{text:"教室裡", chars:[{c:"教",z:["ㄐㄧㄠˋ"]},{c:"室",z:["ㄕˋ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"學生", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"生",z:["ㄕㄥ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句", fullText: "書包裡有水壺。", segments: [{text:"書包裡", chars:[{c:"書",z:["ㄕㄨ"]},{c:"包",z:["ㄅㄠ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"水壺", chars:[{c:"水",z:["ㄕㄨㄟˇ"]},{c:"壺",z:["ㄏㄨˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "話題句", fullText: "這本書，我看過了。", segments: [{text:"這本書", chars:[{c:"這",z:["ㄓㄜˋ"]},{c:"本",z:["ㄅㄣˇ"]},{c:"書",z:["ㄕㄨ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"我看過了", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"看",z:["ㄎㄢˋ"]},{c:"過",z:["ㄍㄨㄛˋ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "話題句", fullText: "作業，我寫完了。", segments: [{text:"作業", chars:[{c:"作",z:["ㄗㄨㄛˋ"]},{c:"業",z:["ㄧㄝˋ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"我寫完了", chars:[{c:"我",z:["ㄨㄛˇ"]},{c:"寫",z:["ㄒㄧㄝˇ"]},{c:"完",z:["ㄨㄢˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+P+V+O", fullText: "我用鉛筆寫字。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"用", chars:[{c:"用",z:["ㄩㄥˋ"]}]},{text:"鉛筆", chars:[{c:"鉛",z:["ㄑㄧㄢ"]},{c:"筆",z:["ㄅㄧˇ"]}]},{text:"寫字", chars:[{c:"寫",z:["ㄒㄧㄝˇ"]},{c:"字",z:["ㄗˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+P+V+O", fullText: "媽媽在廚房煮飯。", segments: [{text:"媽媽", chars:[{c:"媽",z:["ㄇㄚ"]},{c:"媽",z:["˙ㄇㄚ"]}]},{text:"在", chars:[{c:"在",z:["ㄗㄞˋ"]}]},{text:"廚房", chars:[{c:"廚",z:["ㄔㄨˊ"]},{c:"房",z:["ㄈㄤˊ"]}]},{text:"煮飯", chars:[{c:"煮",z:["ㄓㄨˇ"]},{c:"飯",z:["ㄈㄢˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句", fullText: "把垃圾丟掉。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"垃圾", chars:[{c:"垃",z:["ㄌㄜˋ"]},{c:"圾",z:["ㄙㄜˋ"]}]},{text:"丟掉", chars:[{c:"丟",z:["ㄉㄧㄡ"]},{c:"掉",z:["ㄉㄧㄠˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句", fullText: "把椅子推好。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"椅子", chars:[{c:"椅",z:["ㄧˇ"]},{c:"子",z:["˙ㄗ"]}]},{text:"推好", chars:[{c:"推",z:["ㄊㄨㄟ"]},{c:"好",z:["ㄏㄠˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] }
+                ],
+                advanced: [
+                    { pattern: "S+V+O (進階)", fullText: "我畫了一張漂亮的圖畫。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"畫了", chars:[{c:"畫",z:["ㄏㄨㄚˋ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"一張", chars:[{c:"一",z:["ㄧ"]},{c:"張",z:["ㄓㄤ"]}]},{text:"漂亮的", chars:[{c:"漂",z:["ㄆㄧㄠˋ"]},{c:"亮",z:["ㄌㄧㄤˋ"]},{c:"的",z:["˙ㄉㄜ"]}]},{text:"圖畫", chars:[{c:"圖",z:["ㄊㄨˊ"]},{c:"畫",z:["ㄏㄨㄚˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O (進階)", fullText: "老師說了一個好聽的故事。", segments: [{text:"老師", chars:[{c:"老",z:["ㄌㄠˇ"]},{c:"師",z:["ㄕ"]}]},{text:"說了", chars:[{c:"說",z:["ㄕㄨㄛ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"一個", chars:[{c:"一",z:["ㄧ"]},{c:"個",z:["˙ㄍㄜ"]}]},{text:"好聽的", chars:[{c:"好",z:["ㄏㄠˇ"]},{c:"聽",z:["ㄊㄧㄥ"]},{c:"的",z:["˙ㄉㄜ"]}]},{text:"故事", chars:[{c:"故",z:["ㄍㄨˋ"]},{c:"事",z:["ㄕˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (進階)", fullText: "我先洗手，再去上學。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"先", chars:[{c:"先",z:["ㄒㄧㄢ"]}]},{text:"洗手", chars:[{c:"洗",z:["ㄒㄧˇ"]},{c:"手",z:["ㄕㄡˇ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"再", chars:[{c:"再",z:["ㄗㄞˋ"]}]},{text:"去", chars:[{c:"去",z:["ㄑㄩˋ"]}]},{text:"上學", chars:[{c:"上",z:["ㄕㄤˋ"]},{c:"學",z:["ㄒㄩㄝˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+O+V (進階)", fullText: "爸爸開車去上班。", segments: [{text:"爸爸", chars:[{c:"爸",z:["ㄅㄚ"]},{c:"爸",z:["˙ㄅㄚ"]}]},{text:"開車", chars:[{c:"開",z:["ㄎㄞ"]},{c:"車",z:["ㄔㄜ"]}]},{text:"去", chars:[{c:"去",z:["ㄑㄩˋ"]}]},{text:"上班", chars:[{c:"上",z:["ㄕㄤˋ"]},{c:"班",z:["ㄅㄢ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (進階)", fullText: "小貓慢慢跑過來。", segments: [{text:"小貓", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"貓",z:["ㄇㄠ"]}]},{text:"慢慢", chars:[{c:"慢",z:["ㄇㄢˋ"]},{c:"慢",z:["ㄇㄢˋ"]}]},{text:"跑過來", chars:[{c:"跑",z:["ㄆㄠˇ"]},{c:"過",z:["ㄍㄨㄛˋ"]},{c:"來",z:["ㄌㄞˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V+C (進階)", fullText: "小狗跑進房間。", segments: [{text:"小狗", chars:[{c:"小",z:["ㄒㄧㄠˇ"]},{c:"狗",z:["ㄍㄡˇ"]}]},{text:"跑進", chars:[{c:"跑",z:["ㄆㄠˇ"]},{c:"進",z:["ㄐㄧㄣˋ"]}]},{text:"房間", chars:[{c:"房",z:["ㄈㄤˊ"]},{c:"間",z:["ㄐㄧㄢ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (進階)", fullText: "天氣慢慢變冷了。", segments: [{text:"天氣", chars:[{c:"天",z:["ㄊㄧㄢ"]},{c:"氣",z:["ㄑㄧˋ"]}]},{text:"慢慢", chars:[{c:"慢",z:["ㄇㄢˋ"]},{c:"慢",z:["ㄇㄢˋ"]}]},{text:"變冷了", chars:[{c:"變",z:["ㄅㄧㄢˋ"]},{c:"冷",z:["ㄌㄥˇ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+V (進階)", fullText: "樹葉漸漸變黃了。", segments: [{text:"樹葉", chars:[{c:"樹",z:["ㄕㄨˋ"]},{c:"葉",z:["ㄧㄝˋ"]}]},{text:"漸漸", chars:[{c:"漸",z:["ㄐㄧㄢˋ"]},{c:"漸",z:["ㄐㄧㄢˋ"]}]},{text:"變黃了", chars:[{c:"變",z:["ㄅㄧㄢˋ"]},{c:"黃",z:["ㄏㄨㄤˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句 (進階)", fullText: "獅子是森林裡的動物。", segments: [{text:"獅子", chars:[{c:"獅",z:["ㄕ"]},{c:"子",z:["˙ㄗ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"森林裡的", chars:[{c:"森",z:["ㄙㄣ"]},{c:"林",z:["ㄌㄧㄣˊ"]},{c:"裡",z:["ㄌㄧˇ"]},{c:"的",z:["˙ㄉㄜ"]}]},{text:"動物", chars:[{c:"動",z:["ㄉㄨㄥˋ"]},{c:"物",z:["ㄨˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "是字句 (進階)", fullText: "狗是人類的好朋友。", segments: [{text:"狗", chars:[{c:"狗",z:["ㄍㄡˇ"]}]},{text:"是", chars:[{c:"是",z:["ㄕˋ"]}]},{text:"人類的", chars:[{c:"人",z:["ㄖㄣˊ"]},{c:"類",z:["ㄌㄟˋ"]},{c:"的",z:["˙ㄉㄜ"]}]},{text:"好朋友", chars:[{c:"好",z:["ㄏㄠˇ"]},{c:"朋",z:["ㄆㄥˊ"]},{c:"友",z:["ㄧㄡˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A (進階)", fullText: "這件衣服非常漂亮。", segments: [{text:"這件", chars:[{c:"這",z:["ㄓㄜˋ"]},{c:"件",z:["ㄐㄧㄢˋ"]}]},{text:"衣服", chars:[{c:"衣",z:["ㄧ"]},{c:"服",z:["ㄈㄨˊ"]}]},{text:"非常", chars:[{c:"非",z:["ㄈㄟ"]},{c:"常",z:["ㄔㄤˊ"]}]},{text:"漂亮", chars:[{c:"漂",z:["ㄆㄧㄠˋ"]},{c:"亮",z:["ㄌㄧㄤˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+A (進階)", fullText: "糖果甜甜的很好吃。", segments: [{text:"糖果", chars:[{c:"糖",z:["ㄊㄤˊ"]},{c:"果",z:["ㄍㄨㄛˇ"]}]},{text:"甜甜的", chars:[{c:"甜",z:["ㄊㄧㄢˊ"]},{c:"甜",z:["ㄊㄧㄢˊ"]},{c:"的",z:["˙ㄉㄜ"]}]},{text:"很好吃", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"好",z:["ㄏㄠˇ"]},{c:"吃",z:["ㄔ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句 (進階)", fullText: "操場上有很多學生在跑步。", segments: [{text:"操場上", chars:[{c:"操",z:["ㄘㄠ"]},{c:"場",z:["ㄔㄤˇ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"很多", chars:[{c:"很",z:["ㄏㄣˇ"]},{c:"多",z:["ㄉㄨㄛ"]}]},{text:"學生", chars:[{c:"學",z:["ㄒㄩㄝˊ"]},{c:"生",z:["ㄕㄥ"]}]},{text:"在跑步", chars:[{c:"在",z:["ㄗㄞˋ"]},{c:"跑",z:["ㄆㄠˇ"]},{c:"步",z:["ㄅㄨˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "存在句 (進階)", fullText: "桌上有一顆足球。", segments: [{text:"桌上", chars:[{c:"桌",z:["ㄓㄨㄛ"]},{c:"上",z:["ㄕㄤˋ"]}]},{text:"有", chars:[{c:"有",z:["ㄧㄡˇ"]}]},{text:"一顆", chars:[{c:"一",z:["ㄧ"]},{c:"顆",z:["ㄎㄜ"]}]},{text:"足球", chars:[{c:"足",z:["ㄗㄨˊ"]},{c:"球",z:["ㄑㄧㄡˊ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "話題句 (進階)", fullText: "這本故事書，我看完了。", segments: [{text:"這本", chars:[{c:"這",z:["ㄓㄜˋ"]},{c:"本",z:["ㄅㄣˇ"]}]},{text:"故事書", chars:[{c:"故",z:["ㄍㄨˋ"]},{c:"事",z:["ㄕˋ"]},{c:"書",z:["ㄕㄨ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"看完了", chars:[{c:"看",z:["ㄎㄢˋ"]},{c:"完",z:["ㄨㄢˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "話題句 (進階)", fullText: "作業，我已經寫完了。", segments: [{text:"作業", chars:[{c:"作",z:["ㄗㄨㄛˋ"]},{c:"業",z:["ㄧㄝˋ"]}]},{text:"，", chars:[{c:"，",z:[]}]},{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"已經", chars:[{c:"已",z:["ㄧˇ"]},{c:"經",z:["ㄐㄧㄥ"]}]},{text:"寫完了", chars:[{c:"寫",z:["ㄒㄧㄝˇ"]},{c:"完",z:["ㄨㄢˊ"]},{c:"了",z:["˙ㄌㄜ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+P+V+O (進階)", fullText: "我用鉛筆仔細寫字。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"用", chars:[{c:"用",z:["ㄩㄥˋ"]}]},{text:"鉛筆", chars:[{c:"鉛",z:["ㄑㄧㄢ"]},{c:"筆",z:["ㄅㄧˇ"]}]},{text:"仔細", chars:[{c:"仔",z:["ㄗˇ"]},{c:"細",z:["ㄒㄧˋ"]}]},{text:"寫字", chars:[{c:"寫",z:["ㄒㄧㄝˇ"]},{c:"字",z:["ㄗˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "S+P+V+O (進階)", fullText: "我在房間裡玩積木。", segments: [{text:"我", chars:[{c:"我",z:["ㄨㄛˇ"]}]},{text:"在", chars:[{c:"在",z:["ㄗㄞˋ"]}]},{text:"房間裡", chars:[{c:"房",z:["ㄈㄤˊ"]},{c:"間",z:["ㄐㄧㄢ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"玩", chars:[{c:"玩",z:["ㄨㄢˊ"]}]},{text:"積木", chars:[{c:"積",z:["ㄐㄧ"]},{c:"木",z:["ㄇㄨˋ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句 (進階)", fullText: "把垃圾丟到垃圾桶裡。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"垃圾", chars:[{c:"垃",z:["ㄌㄜˋ"]},{c:"圾",z:["ㄙㄜˋ"]}]},{text:"丟到", chars:[{c:"丟",z:["ㄉㄧㄡ"]},{c:"到",z:["ㄉㄠˋ"]}]},{text:"垃圾桶裡", chars:[{c:"垃",z:["ㄌㄜˋ"]},{c:"圾",z:["ㄙㄜˋ"]},{c:"桶",z:["ㄊㄨㄥˇ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] },
+                    { pattern: "把字句 (進階)", fullText: "把書放回書包裡。", segments: [{text:"把", chars:[{c:"把",z:["ㄅㄚˇ"]}]},{text:"書", chars:[{c:"書",z:["ㄕㄨ"]}]},{text:"放回", chars:[{c:"放",z:["ㄈㄤˋ"]},{c:"回",z:["ㄏㄨㄟˊ"]}]},{text:"書包裡", chars:[{c:"書",z:["ㄕㄨ"]},{c:"包",z:["ㄅㄠ"]},{c:"裡",z:["ㄌㄧˇ"]}]},{text:"。", chars:[{c:"。",z:[]}]}] }
+                ]
+            },
+            3: {
+                basic: [
+                    { fullText: "媽媽送我一本書。", segments: [{text:"媽媽"},{text:"送"},{text:"我"},{text:"一本"},{text:"書"},{text:"。"}] },
+                    { fullText: "老師教我們一首歌。", segments: [{text:"老師"},{text:"教"},{text:"我們"},{text:"一首"},{text:"歌"},{text:"。"}] },
+                    { fullText: "我去書店買文具。", segments: [{text:"我"},{text:"去"},{text:"書店"},{text:"買"},{text:"文具"},{text:"。"}] },
+                    { fullText: "他去公園打球。", segments: [{text:"他"},{text:"去"},{text:"公園"},{text:"打球"},{text:"。"}] },
+                    { fullText: "他跑得很快。", segments: [{text:"他"},{text:"跑得"},{text:"很快"},{text:"。"}] },
+                    { fullText: "妹妹笑得很開心。", segments: [{text:"妹妹"},{text:"笑得"},{text:"很開心"},{text:"。"}] },
+                    { fullText: "時鐘滴答地走。", segments: [{text:"時鐘"},{text:"滴答地"},{text:"走"},{text:"。"}] },
+                    { fullText: "雨不停地下。", segments: [{text:"雨"},{text:"不停地"},{text:"下"},{text:"。"}] },
+                    { fullText: "書是知識的來源。", segments: [{text:"書"},{text:"是"},{text:"知識的"},{text:"來源"},{text:"。"}] },
+                    { fullText: "朋友是重要的夥伴。", segments: [{text:"朋友"},{text:"是"},{text:"重要的"},{text:"夥伴"},{text:"。"}] },
+                    { fullText: "我感到很緊張。", segments: [{text:"我"},{text:"感到"},{text:"很緊張"},{text:"。"}] },
+                    { fullText: "這題很困難。", segments: [{text:"這題"},{text:"很困難"},{text:"。"}] },
+                    { fullText: "天空中有幾朵白雲。", segments: [{text:"天空中"},{text:"有"},{text:"幾朵"},{text:"白雲"},{text:"。"}] },
+                    { fullText: "河裡有小魚游動。", segments: [{text:"河裡"},{text:"有"},{text:"小魚"},{text:"游動"},{text:"。"}] },
+                    { fullText: "這件事，我記得很清楚。", segments: [{text:"這件事"},{text:"，"},{text:"我"},{text:"記得很"},{text:"清楚"},{text:"。"}] },
+                    { fullText: "明天的考試，我不太擔心。", segments: [{text:"明天的"},{text:"考試"},{text:"，"},{text:"我"},{text:"不太"},{text:"擔心"},{text:"。"}] },
+                    { fullText: "我跟同學一起回家。", segments: [{text:"我"},{text:"跟"},{text:"同學"},{text:"一起"},{text:"回家"},{text:"。"}] },
+                    { fullText: "他向老師道歉。", segments: [{text:"他"},{text:"向"},{text:"老師"},{text:"道歉"},{text:"。"}] },
+                    { fullText: "他把水杯打翻了。", segments: [{text:"他"},{text:"把"},{text:"水杯"},{text:"打翻了"},{text:"。"}] },
+                    { fullText: "風把樹葉吹落了。", segments: [{text:"風"},{text:"把"},{text:"樹葉"},{text:"吹落了"},{text:"。"}] }
+                ],
+                advanced: [
+                    { fullText: "因為我生日，所以媽媽送我一本書。", segments: [{text:"因為"},{text:"我"},{text:"生日"},{text:"，"},{text:"所以"},{text:"媽媽"},{text:"送"},{text:"我"},{text:"一本"},{text:"書"},{text:"。"}] },
+                    { fullText: "老師一進教室，就教我們一首歌。", segments: [{text:"老師"},{text:"一"},{text:"進"},{text:"教室"},{text:"，"},{text:"就"},{text:"教"},{text:"我們"},{text:"一首"},{text:"歌"},{text:"。"}] },
+                    { fullText: "我一放學，就去書店買文具。", segments: [{text:"我"},{text:"一"},{text:"放學"},{text:"，"},{text:"就"},{text:"去"},{text:"書店"},{text:"買"},{text:"文具"},{text:"。"}] },
+                    { fullText: "天氣很好，於是他去公園打球。", segments: [{text:"天氣"},{text:"很好"},{text:"，"},{text:"於是"},{text:"他"},{text:"去"},{text:"公園"},{text:"打球"},{text:"。"}] },
+                    { fullText: "因為常常練習，所以他跑得很快。", segments: [{text:"因為"},{text:"常常"},{text:"練習"},{text:"，"},{text:"所以"},{text:"他"},{text:"跑得"},{text:"很快"},{text:"。"}] },
+                    { fullText: "收到禮物，於是妹妹笑得很開心。", segments: [{text:"收到"},{text:"禮物"},{text:"，"},{text:"於是"},{text:"妹妹"},{text:"笑得"},{text:"很開心"},{text:"。"}] },
+                    { fullText: "時鐘滴答地走，提醒我們要珍惜時間。", segments: [{text:"時鐘"},{text:"滴答地"},{text:"走"},{text:"，"},{text:"提醒"},{text:"我們"},{text:"要"},{text:"珍惜"},{text:"時間"},{text:"。"}] },
+                    { fullText: "因為颱風，所以雨不停地下。", segments: [{text:"因為"},{text:"颱風"},{text:"，"},{text:"所以"},{text:"雨"},{text:"不停地"},{text:"下"},{text:"。"}] },
+                    { fullText: "因為書是知識的來源，所以我們要多閱讀。", segments: [{text:"因為"},{text:"書"},{text:"是"},{text:"知識的"},{text:"來源"},{text:"，"},{text:"所以"},{text:"我們"},{text:"要"},{text:"多"},{text:"閱讀"},{text:"。"}] },
+                    { fullText: "朋友既是玩伴，也是重要的夥伴。", segments: [{text:"朋友"},{text:"既是"},{text:"玩伴"},{text:"，"},{text:"也"},{text:"是"},{text:"重要的"},{text:"夥伴"},{text:"。"}] },
+                    { fullText: "老師一點名，我就感到很緊張。", segments: [{text:"老師"},{text:"一"},{text:"點名"},{text:"，"},{text:"我"},{text:"就"},{text:"感到"},{text:"很緊張"},{text:"。"}] },
+                    { fullText: "雖然這題很困難，但是我會試試看。", segments: [{text:"雖然"},{text:"這題"},{text:"很困難"},{text:"，"},{text:"但是"},{text:"我會"},{text:"試試看"},{text:"。"}] },
+                    { fullText: "下課鐘一響，操場上就有許多孩子在跑步。", segments: [{text:"下課鐘"},{text:"一"},{text:"響"},{text:"，"},{text:"操場上"},{text:"就"},{text:"有"},{text:"許多"},{text:"孩子"},{text:"在"},{text:"跑步"},{text:"。"}] },
+                    { fullText: "天氣很好，天空中有幾朵白雲飄過。", segments: [{text:"天氣"},{text:"很好"},{text:"，"},{text:"天空中"},{text:"有"},{text:"幾朵"},{text:"白雲"},{text:"飄過"},{text:"。"}] },
+                    { fullText: "因為很有趣，所以這件事我記得很清楚。", segments: [{text:"因為"},{text:"很有趣"},{text:"，"},{text:"所以"},{text:"這件事"},{text:"我"},{text:"記得很"},{text:"清楚"},{text:"。"}] },
+                    { fullText: "因為複習過了，所以明天的考試我不太擔心。", segments: [{text:"因為"},{text:"複習"},{text:"過了"},{text:"，"},{text:"所以"},{text:"明天的"},{text:"考試"},{text:"我"},{text:"不太"},{text:"擔心"},{text:"。"}] },
+                    { fullText: "放學後，我跟同學一起走路回家。", segments: [{text:"放學"},{text:"後"},{text:"，"},{text:"我"},{text:"跟"},{text:"同學"},{text:"一起"},{text:"走路"},{text:"回家"},{text:"。"}] },
+                    { fullText: "因為做錯事，所以他向老師道歉。", segments: [{text:"因為"},{text:"做錯事"},{text:"，"},{text:"所以"},{text:"他"},{text:"向"},{text:"老師"},{text:"道歉"},{text:"。"}] },
+                    { fullText: "因為不小心，他把水杯打翻了。", segments: [{text:"因為"},{text:"不小心"},{text:"，"},{text:"他"},{text:"把"},{text:"水杯"},{text:"打翻了"},{text:"。"}] },
+                    { fullText: "秋天到了，風把樹葉吹落了。", segments: [{text:"秋天"},{text:"到了"},{text:"，"},{text:"風"},{text:"把"},{text:"樹葉"},{text:"吹落了"},{text:"。"}] }
+                ]
+            },
+            4: {
+                basic: [
+                    { fullText: "我仔細觀察昆蟲。", segments: [{text:"我"},{text:"仔細"},{text:"觀察"},{text:"昆蟲"},{text:"。"}] },
+                    { fullText: "他完成了作業。", segments: [{text:"他"},{text:"完成了"},{text:"作業"},{text:"。"}] },
+                    { fullText: "我搭捷運去上課。", segments: [{text:"我"},{text:"搭"},{text:"捷運"},{text:"去"},{text:"上課"},{text:"。"}] },
+                    { fullText: "他用電腦查資料。", segments: [{text:"他"},{text:"用"},{text:"電腦"},{text:"查"},{text:"資料"},{text:"。"}] },
+                    { fullText: "字太小了，我看不清楚。", segments: [{text:"字"},{text:"太小了"},{text:"，"},{text:"我"},{text:"看不清楚"},{text:"。"}] },
+                    { fullText: "聲音太小，我聽不到。", segments: [{text:"聲音"},{text:"太小"},{text:"，"},{text:"我"},{text:"聽不到"},{text:"。"}] },
+                    { fullText: "星星在天空眨眼。", segments: [{text:"星星"},{text:"在"},{text:"天空"},{text:"眨眼"},{text:"。"}] },
+                    { fullText: "春風吹過原野。", segments: [{text:"春風"},{text:"吹過"},{text:"原野"},{text:"。"}] },
+                    { fullText: "誠實是一種美德。", segments: [{text:"誠實"},{text:"是"},{text:"一種"},{text:"美德"},{text:"。"}] },
+                    { fullText: "地球是我們的家。", segments: [{text:"地球"},{text:"是"},{text:"我們的"},{text:"家"},{text:"。"}] },
+                    { fullText: "今天比昨天冷。", segments: [{text:"今天"},{text:"比"},{text:"昨天"},{text:"冷"},{text:"。"}] },
+                    { fullText: "這條路比那條長。", segments: [{text:"這條路"},{text:"比"},{text:"那條"},{text:"長"},{text:"。"}] },
+                    { fullText: "牆角出現了一隻蜘蛛。", segments: [{text:"牆角"},{text:"出現了"},{text:"一隻"},{text:"蜘蛛"},{text:"。"}] },
+                    { fullText: "遠方傳來一陣聲音。", segments: [{text:"遠方"},{text:"傳來"},{text:"一陣"},{text:"聲音"},{text:"。"}] },
+                    { fullText: "這道題目，我想了很久。", segments: [{text:"這道"},{text:"題目"},{text:"，"},{text:"我"},{text:"想了"},{text:"很久"},{text:"。"}] },
+                    { fullText: "這件事，大家都有意見。", segments: [{text:"這件事"},{text:"，"},{text:"大家"},{text:"都"},{text:"有"},{text:"意見"},{text:"。"}] },
+                    { fullText: "他因為生病請假。", segments: [{text:"他"},{text:"因為"},{text:"生病"},{text:"請假"},{text:"。"}] },
+                    { fullText: "我們按照規定排隊。", segments: [{text:"我們"},{text:"按照"},{text:"規定"},{text:"排隊"},{text:"。"}] },
+                    { fullText: "她把房間整理好。", segments: [{text:"她"},{text:"把"},{text:"房間"},{text:"整理好"},{text:"。"}] },
+                    { fullText: "媽媽把衣服洗乾淨。", segments: [{text:"媽媽"},{text:"把"},{text:"衣服"},{text:"洗乾淨"},{text:"。"}] }
+                ],
+                advanced: [
+                    { fullText: "雖然昆蟲很小，但是我仔細觀察昆蟲的動作。", segments: [{text:"雖然"},{text:"昆蟲"},{text:"很小"},{text:"，"},{text:"但是"},{text:"我"},{text:"仔細"},{text:"觀察"},{text:"昆蟲的"},{text:"動作"},{text:"。"}] },
+                    { fullText: "雖然題目很難，但是他終於完成了作業。", segments: [{text:"雖然"},{text:"題目"},{text:"很難"},{text:"，"},{text:"但是"},{text:"他"},{text:"終於"},{text:"完成了"},{text:"作業"},{text:"。"}] },
+                    { fullText: "你是騎腳踏車，還是搭捷運去上課？", segments: [{text:"你"},{text:"是"},{text:"騎"},{text:"腳踏車"},{text:"，"},{text:"還是"},{text:"搭"},{text:"捷運"},{text:"去"},{text:"上課"},{text:"？"}] },
+                    { fullText: "雖然有書本，但他還是習慣用電腦查資料。", segments: [{text:"雖然"},{text:"有"},{text:"書本"},{text:"，"},{text:"但"},{text:"他"},{text:"還是"},{text:"習慣"},{text:"用"},{text:"電腦"},{text:"查"},{text:"資料"},{text:"。"}] },
+                    { fullText: "雖然戴了眼鏡，可是字太小了我還是看不清楚。", segments: [{text:"雖然"},{text:"戴了"},{text:"眼鏡"},{text:"，"},{text:"可是"},{text:"字"},{text:"太小了"},{text:"我"},{text:"還是"},{text:"看不清楚"},{text:"。"}] },
+                    { fullText: "雖然他在說話，但是聲音太小我完全聽不到。", segments: [{text:"雖然"},{text:"他"},{text:"在"},{text:"說話"},{text:"，"},{text:"但是"},{text:"聲音"},{text:"太小"},{text:"我"},{text:"完全"},{text:"聽不到"},{text:"。"}] },
+                    { fullText: "夜晚靜悄悄的，只有星星在天空對我眨眼。", segments: [{text:"夜晚"},{text:"靜悄悄的"},{text:"，"},{text:"只有"},{text:"星星"},{text:"在"},{text:"天空"},{text:"對我"},{text:"眨眼"},{text:"。"}] },
+                    { fullText: "溫柔的春風吹過原野，喚醒了大地。", segments: [{text:"溫柔的"},{text:"春風"},{text:"吹過"},{text:"原野"},{text:"，"},{text:"喚醒了"},{text:"大地"},{text:"。"}] },
+                    { fullText: "誠實不但是好習慣，更是一種美德。", segments: [{text:"誠實"},{text:"不但"},{text:"是"},{text:"好習慣"},{text:"，"},{text:"更"},{text:"是"},{text:"一種"},{text:"美德"},{text:"。"}] },
+                    { fullText: "地球是我們的家，還是所有生物的家？", segments: [{text:"地球"},{text:"是"},{text:"我們的"},{text:"家"},{text:"，"},{text:"還是"},{text:"所有"},{text:"生物的"},{text:"家"},{text:"？"}] },
+                    { fullText: "雖然出太陽，但是今天比昨天還要冷。", segments: [{text:"雖然"},{text:"出太陽"},{text:"，"},{text:"但是"},{text:"今天"},{text:"比"},{text:"昨天"},{text:"還要"},{text:"冷"},{text:"。"}] },
+                    { fullText: "這條路雖然平坦，但是比那條路還要長。", segments: [{text:"這條路"},{text:"雖然"},{text:"平坦"},{text:"，"},{text:"但是"},{text:"比"},{text:"那條路"},{text:"還要"},{text:"長"},{text:"。"}] },
+                    { fullText: "雖然我很害怕，但牆角突然出現了一隻蜘蛛。", segments: [{text:"雖然"},{text:"我"},{text:"很害怕"},{text:"，"},{text:"但"},{text:"牆角"},{text:"突然"},{text:"出現了"},{text:"一隻"},{text:"蜘蛛"},{text:"。"}] },
+                    { fullText: "雖然四周很安靜，遠方卻傳來一陣奇怪的聲音。", segments: [{text:"雖然"},{text:"四周"},{text:"很安靜"},{text:"，"},{text:"遠方"},{text:"卻"},{text:"傳來"},{text:"一陣"},{text:"奇怪的"},{text:"聲音"},{text:"。"}] },
+                    { fullText: "這道題目，你是會寫，還是想了很久？", segments: [{text:"這道"},{text:"題目"},{text:"，"},{text:"你"},{text:"是"},{text:"會寫"},{text:"，"},{text:"還是"},{text:"想了"},{text:"很久"},{text:"？"}] },
+                    { fullText: "這件事，大家是贊成，還是都有意見？", segments: [{text:"這件事"},{text:"，"},{text:"大家"},{text:"是"},{text:"贊成"},{text:"，"},{text:"還是"},{text:"都"},{text:"有"},{text:"意見"},{text:"？"}] },
+                    { fullText: "雖然他很想上學，可是因為生病只能請假。", segments: [{text:"雖然"},{text:"他"},{text:"很想"},{text:"上學"},{text:"，"},{text:"可是"},{text:"因為"},{text:"生病"},{text:"只能"},{text:"請假"},{text:"。"}] },
+                    { fullText: "雖然人很多，我們還是按照規定排隊。", segments: [{text:"雖然"},{text:"人"},{text:"很多"},{text:"，"},{text:"我們"},{text:"還是"},{text:"按照"},{text:"規定"},{text:"排隊"},{text:"。"}] },
+                    { fullText: "雖然很累，她還是把房間整理好了。", segments: [{text:"雖然"},{text:"很累"},{text:"，"},{text:"她"},{text:"還是"},{text:"把"},{text:"房間"},{text:"整理好了"},{text:"。"}] },
+                    { fullText: "媽媽把衣服洗乾淨，可是手變得粗糙了。", segments: [{text:"媽媽"},{text:"把"},{text:"衣服"},{text:"洗乾淨"},{text:"，"},{text:"可是"},{text:"手"},{text:"變得"},{text:"粗糙了"},{text:"。"}] }
+                ]
+            },
+            5: {
+                basic: [
+                    { fullText: "我們要培養責任感。", segments: [{text:"我們"},{text:"要"},{text:"培養"},{text:"責任感"},{text:"。"}] },
+                    { fullText: "他缺乏自信。", segments: [{text:"他"},{text:"缺乏"},{text:"自信"},{text:"。"}] },
+                    { fullText: "學校辦活動來培養合作。", segments: [{text:"學校"},{text:"辦活動"},{text:"來"},{text:"培養"},{text:"合作"},{text:"。"}] },
+                    { fullText: "科學家做實驗來驗證想法。", segments: [{text:"科學家"},{text:"做"},{text:"實驗"},{text:"來"},{text:"驗證"},{text:"想法"},{text:"。"}] },
+                    { fullText: "他把房間整理得很乾淨。", segments: [{text:"他"},{text:"把"},{text:"房間"},{text:"整理得"},{text:"很乾淨"},{text:"。"}] },
+                    { fullText: "這件事把我急壞了。", segments: [{text:"這件事"},{text:"把"},{text:"我"},{text:"急壞了"},{text:"。"}] },
+                    { fullText: "消息傳開了。", segments: [{text:"消息"},{text:"傳開了"},{text:"。"}] },
+                    { fullText: "展覽結束了。", segments: [{text:"展覽"},{text:"結束了"},{text:"。"}] },
+                    { fullText: "失敗是成功的一部分。", segments: [{text:"失敗"},{text:"是"},{text:"成功的"},{text:"一部分"},{text:"。"}] },
+                    { fullText: "這是努力的成果。", segments: [{text:"這"},{text:"是"},{text:"努力的"},{text:"成果"},{text:"。"}] },
+                    { fullText: "他的態度很誠懇。", segments: [{text:"他的"},{text:"態度"},{text:"很誠懇"},{text:"。"}] },
+                    { fullText: "這個計畫很冒險。", segments: [{text:"這個"},{text:"計畫"},{text:"很冒險"},{text:"。"}] },
+                    { fullText: "文章中包含重要觀點。", segments: [{text:"文章中"},{text:"包含"},{text:"重要"},{text:"觀點"},{text:"。"}] },
+                    { fullText: "團體中存在不同意見。", segments: [{text:"團體中"},{text:"存在"},{text:"不同"},{text:"意見"},{text:"。"}] },
+                    { fullText: "關於這件事，我不同意。", segments: [{text:"關於"},{text:"這件事"},{text:"，"},{text:"我"},{text:"不同意"},{text:"。"}] },
+                    { fullText: "這次比賽，我們準備好了。", segments: [{text:"這次"},{text:"比賽"},{text:"，"},{text:"我們"},{text:"準備好了"},{text:"。"}] },
+                    { fullText: "除了數學，他也會英文。", segments: [{text:"除了"},{text:"數學"},{text:"，"},{text:"他"},{text:"也"},{text:"會"},{text:"英文"},{text:"。"}] },
+                    { fullText: "基於安全考量，活動延期。", segments: [{text:"基於"},{text:"安全"},{text:"考量"},{text:"，"},{text:"活動"},{text:"延期"},{text:"。"}] },
+                    { fullText: "請不要把書亂放。", segments: [{text:"請"},{text:"不要"},{text:"把"},{text:"書"},{text:"亂放"},{text:"。"}] },
+                    { fullText: "你能把聲音關小嗎？", segments: [{text:"你"},{text:"能"},{text:"把"},{text:"聲音"},{text:"關小"},{text:"嗎"},{text:"？"}] }
+                ],
+                advanced: [
+                    { fullText: "只要從小事做起，我們就能培養責任感。", segments: [{text:"只要"},{text:"從"},{text:"小事"},{text:"做起"},{text:"，"},{text:"我們"},{text:"就"},{text:"能"},{text:"培養"},{text:"責任感"},{text:"。"}] },
+                    { fullText: "即使很有才華，他有時還是缺乏自信。", segments: [{text:"即使"},{text:"很有"},{text:"才華"},{text:"，"},{text:"他"},{text:"有時"},{text:"還是"},{text:"缺乏"},{text:"自信"},{text:"。"}] },
+                    { fullText: "如果學校辦活動，就能讓學生培養合作精神。", segments: [{text:"如果"},{text:"學校"},{text:"辦活動"},{text:"，"},{text:"就"},{text:"能"},{text:"讓"},{text:"學生"},{text:"培養"},{text:"合作"},{text:"精神"},{text:"。"}] },
+                    { fullText: "只要做實驗，科學家就能驗證想法是否正確。", segments: [{text:"只要"},{text:"做"},{text:"實驗"},{text:"，"},{text:"科學家"},{text:"就"},{text:"能"},{text:"驗證"},{text:"想法"},{text:"是否"},{text:"正確"},{text:"。"}] },
+                    { fullText: "只要花點時間，他就能把房間整理得很乾淨。", segments: [{text:"只要"},{text:"花點"},{text:"時間"},{text:"，"},{text:"他"},{text:"就"},{text:"能"},{text:"把"},{text:"房間"},{text:"整理得"},{text:"很乾淨"},{text:"。"}] },
+                    { fullText: "因為聯絡不到人，這件事把我急壞了。", segments: [{text:"因為"},{text:"聯絡"},{text:"不到"},{text:"人"},{text:"，"},{text:"這件事"},{text:"把"},{text:"我"},{text:"急壞了"},{text:"。"}] },
+                    { fullText: "只要一上網，消息馬上就傳開了。", segments: [{text:"只要"},{text:"一"},{text:"上網"},{text:"，"},{text:"消息"},{text:"馬上"},{text:"就"},{text:"傳開了"},{text:"。"}] },
+                    { fullText: "即使還有人想看，展覽也已經結束了。", segments: [{text:"即使"},{text:"還"},{text:"有人"},{text:"想看"},{text:"，"},{text:"展覽"},{text:"也"},{text:"已經"},{text:"結束了"},{text:"。"}] },
+                    { fullText: "即使失敗，那也是成功的一部分。", segments: [{text:"即使"},{text:"失敗"},{text:"，"},{text:"那"},{text:"也"},{text:"是"},{text:"成功的"},{text:"一部分"},{text:"。"}] },
+                    { fullText: "只要堅持到底，這就是努力的成果。", segments: [{text:"只要"},{text:"堅持"},{text:"到底"},{text:"，"},{text:"這"},{text:"就是"},{text:"努力的"},{text:"成果"},{text:"。"}] },
+                    { fullText: "如果他的態度很誠懇，我就原諒他。", segments: [{text:"如果"},{text:"他的"},{text:"態度"},{text:"很誠懇"},{text:"，"},{text:"我"},{text:"就"},{text:"原諒"},{text:"他"},{text:"。"}] },
+                    { fullText: "即使報酬很高，這個計畫還是很冒險。", segments: [{text:"即使"},{text:"報酬"},{text:"很高"},{text:"，"},{text:"這個"},{text:"計畫"},{text:"還是"},{text:"很冒險"},{text:"。"}] },
+                    { fullText: "即使篇幅短，文章中也包含重要觀點。", segments: [{text:"即使"},{text:"篇幅"},{text:"短"},{text:"，"},{text:"文章中"},{text:"也"},{text:"包含"},{text:"重要"},{text:"觀點"},{text:"。"}] },
+                    { fullText: "即使是好朋友，團體中也存在不同意見。", segments: [{text:"即使"},{text:"是"},{text:"好朋友"},{text:"，"},{text:"團體中"},{text:"也"},{text:"存在"},{text:"不同"},{text:"意見"},{text:"。"}] },
+                    { fullText: "即使大家都贊成，關於這件事我還是不同意。", segments: [{text:"即使"},{text:"大家"},{text:"都"},{text:"贊成"},{text:"，"},{text:"關於"},{text:"這件事"},{text:"我"},{text:"還是"},{text:"不同意"},{text:"。"}] },
+                    { fullText: "只要哨音一響，這次比賽我們就準備好了。", segments: [{text:"只要"},{text:"哨音"},{text:"一響"},{text:"，"},{text:"這次"},{text:"比賽"},{text:"我們"},{text:"就"},{text:"準備好了"},{text:"。"}] },
+                    { fullText: "只要肯學習，除了數學，他也會英文。", segments: [{text:"只要"},{text:"肯"},{text:"學習"},{text:"，"},{text:"除了"},{text:"數學"},{text:"，"},{text:"他"},{text:"也"},{text:"會"},{text:"英文"},{text:"。"}] },
+                    { fullText: "如果不這麼做，基於安全考量，活動必須延期。", segments: [{text:"如果"},{text:"不"},{text:"這麼做"},{text:"，"},{text:"基於"},{text:"安全"},{text:"考量"},{text:"，"},{text:"活動"},{text:"必須"},{text:"延期"},{text:"。"}] },
+                    { fullText: "如果想保持整潔，請不要把書亂放。", segments: [{text:"如果"},{text:"想"},{text:"保持"},{text:"整潔"},{text:"，"},{text:"請"},{text:"不要"},{text:"把"},{text:"書"},{text:"亂放"},{text:"。"}] },
+                    { fullText: "如果我在講電話，你能把聲音關小嗎？", segments: [{text:"如果"},{text:"我"},{text:"在"},{text:"講電話"},{text:"，"},{text:"你"},{text:"能"},{text:"把"},{text:"聲音"},{text:"關小"},{text:"嗎"},{text:"？"}] }
+                ]
+            },
+            6: {
+                basic: [
+                    { fullText: "科技改變了生活方式。", segments: [{text:"科技"},{text:"改變了"},{text:"生活"},{text:"方式"},{text:"。"}] },
+                    { fullText: "歷史記錄重要事件。", segments: [{text:"歷史"},{text:"記錄"},{text:"重要"},{text:"事件"},{text:"。"}] },
+                    { fullText: "我利用時間查資料完成報告。", segments: [{text:"我"},{text:"利用"},{text:"時間"},{text:"查資料"},{text:"完成"},{text:"報告"},{text:"。"}] },
+                    { fullText: "他透過討論解決問題。", segments: [{text:"他"},{text:"透過"},{text:"討論"},{text:"解決"},{text:"問題"},{text:"。"}] },
+                    { fullText: "這場比賽激烈得令人難忘。", segments: [{text:"這場"},{text:"比賽"},{text:"激烈得"},{text:"令人"},{text:"難忘"},{text:"。"}] },
+                    { fullText: "他考慮得非常周詳。", segments: [{text:"他"},{text:"考慮得"},{text:"非常"},{text:"周詳"},{text:"。"}] },
+                    { fullText: "機會稍縱即逝。", segments: [{text:"機會"},{text:"稍縱即逝"},{text:"。"}] },
+                    { fullText: "堅持就是勝利。", segments: [{text:"堅持"},{text:"就是"},{text:"勝利"},{text:"。"}] },
+                    { fullText: "尊重是溝通的基礎。", segments: [{text:"尊重"},{text:"是"},{text:"溝通的"},{text:"基礎"},{text:"。"}] },
+                    { fullText: "環保是每個人的責任。", segments: [{text:"環保"},{text:"是"},{text:"每個人的"},{text:"責任"},{text:"。"}] },
+                    { fullText: "他的表現冷靜而理性。", segments: [{text:"他的"},{text:"表現"},{text:"冷靜"},{text:"而"},{text:"理性"},{text:"。"}] },
+                    { fullText: "氣氛緊張又嚴肅。", segments: [{text:"氣氛"},{text:"緊張"},{text:"又"},{text:"嚴肅"},{text:"。"}] },
+                    { fullText: "每個人心中都有潛能。", segments: [{text:"每個人"},{text:"心中"},{text:"都"},{text:"有"},{text:"潛能"},{text:"。"}] },
+                    { fullText: "危機中隱藏轉機。", segments: [{text:"危機中"},{text:"隱藏"},{text:"轉機"},{text:"。"}] },
+                    { fullText: "對於批評，我會虛心接受。", segments: [{text:"對於"},{text:"批評"},{text:"，"},{text:"我會"},{text:"虛心"},{text:"接受"},{text:"。"}] },
+                    { fullText: "全球暖化這個問題，各國都重視。", segments: [{text:"全球"},{text:"暖化"},{text:"這個"},{text:"問題"},{text:"，"},{text:"各國"},{text:"都"},{text:"重視"},{text:"。"}] },
+                    { fullText: "即使失敗，我也不放棄。", segments: [{text:"即使"},{text:"失敗"},{text:"，"},{text:"我"},{text:"也"},{text:"不放棄"},{text:"。"}] },
+                    { fullText: "無論結果如何，我都努力。", segments: [{text:"無論"},{text:"結果"},{text:"如何"},{text:"，"},{text:"我"},{text:"都"},{text:"努力"},{text:"。"}] },
+                    { fullText: "我們把挫折當成學習。", segments: [{text:"我們"},{text:"把"},{text:"挫折"},{text:"當成"},{text:"學習"},{text:"。"}] },
+                    { fullText: "他把失敗轉化為經驗。", segments: [{text:"他"},{text:"把"},{text:"失敗"},{text:"轉化為"},{text:"經驗"},{text:"。"}] }
+                ],
+                advanced: [
+                    { fullText: "科技不但帶來便利，而且改變了生活方式。", segments: [{text:"科技"},{text:"不但"},{text:"帶來"},{text:"便利"},{text:"，"},{text:"而且"},{text:"改變了"},{text:"生活"},{text:"方式"},{text:"。"}] },
+                    { fullText: "除非閱讀史書，否則很難知道歷史記錄的重要事件。", segments: [{text:"除非"},{text:"閱讀"},{text:"史書"},{text:"，"},{text:"否則"},{text:"很難"},{text:"知道"},{text:"歷史"},{text:"記錄的"},{text:"重要"},{text:"事件"},{text:"。"}] },
+                    { fullText: "為了確保內容正確，我利用時間查資料完成報告。", segments: [{text:"為了"},{text:"確保"},{text:"內容"},{text:"正確"},{text:"，"},{text:"我"},{text:"利用"},{text:"時間"},{text:"查資料"},{text:"完成"},{text:"報告"},{text:"。"}] },
+                    { fullText: "除非透過理性討論，否則無法真正解決問題。", segments: [{text:"除非"},{text:"透過"},{text:"理性"},{text:"討論"},{text:"，"},{text:"否則"},{text:"無法"},{text:"真正"},{text:"解決"},{text:"問題"},{text:"。"}] },
+                    { fullText: "這場比賽不但過程精彩，而且激烈得令人難忘。", segments: [{text:"這場"},{text:"比賽"},{text:"不但"},{text:"過程"},{text:"精彩"},{text:"，"},{text:"而且"},{text:"激烈得"},{text:"令人"},{text:"難忘"},{text:"。"}] },
+                    { fullText: "為了不出差錯，這件事他考慮得非常周詳。", segments: [{text:"為了"},{text:"不"},{text:"出差錯"},{text:"，"},{text:"這件事"},{text:"他"},{text:"考慮得"},{text:"非常"},{text:"周詳"},{text:"。"}] },
+                    { fullText: "除非隨時準備好，否則機會稍縱即逝。", segments: [{text:"除非"},{text:"隨時"},{text:"準備好"},{text:"，"},{text:"否則"},{text:"機會"},{text:"稍縱即逝"},{text:"。"}] },
+                    { fullText: "除非堅持到底，否則無法體會堅持就是勝利。", segments: [{text:"除非"},{text:"堅持"},{text:"到底"},{text:"，"},{text:"否則"},{text:"無法"},{text:"體會"},{text:"堅持"},{text:"就是"},{text:"勝利"},{text:"。"}] },
+                    { fullText: "為了建立良好關係，尊重必須是溝通的基礎。", segments: [{text:"為了"},{text:"建立"},{text:"良好"},{text:"關係"},{text:"，"},{text:"尊重"},{text:"必須"},{text:"是"},{text:"溝通的"},{text:"基礎"},{text:"。"}] },
+                    { fullText: "為了地球的未來，環保不但重要，而且是每個人的責任。", segments: [{text:"為了"},{text:"地球的"},{text:"未來"},{text:"，"},{text:"環保"},{text:"不但"},{text:"重要"},{text:"，"},{text:"而且"},{text:"是"},{text:"每個人的"},{text:"責任"},{text:"。"}] },
+                    { fullText: "面對危機時，他的表現不但勇敢，而且冷靜而理性。", segments: [{text:"面對"},{text:"危機"},{text:"時"},{text:"，"},{text:"他的"},{text:"表現"},{text:"不但"},{text:"勇敢"},{text:"，"},{text:"而且"},{text:"冷靜"},{text:"而"},{text:"理性"},{text:"。"}] },
+                    { fullText: "會議室裡，氣氛不但安靜，而且緊張又嚴肅。", segments: [{text:"會議室"},{text:"裡"},{text:"，"},{text:"氣氛"},{text:"不但"},{text:"安靜"},{text:"，"},{text:"而且"},{text:"緊張"},{text:"又"},{text:"嚴肅"},{text:"。"}] },
+                    { fullText: "除非去開發，否則不知道每個人心中都有潛能。", segments: [{text:"除非"},{text:"去"},{text:"開發"},{text:"，"},{text:"否則"},{text:"不知道"},{text:"每個人"},{text:"心中"},{text:"都"},{text:"有"},{text:"潛能"},{text:"。"}] },
+                    { fullText: "除非冷靜面對，否則看不見危機中隱藏的轉機。", segments: [{text:"除非"},{text:"冷靜"},{text:"面對"},{text:"，"},{text:"否則"},{text:"看不見"},{text:"危機中"},{text:"隱藏的"},{text:"轉機"},{text:"。"}] },
+                    { fullText: "為了進步，對於批評，我不但聆聽而且會虛心接受。", segments: [{text:"為了"},{text:"進步"},{text:"，"},{text:"對於"},{text:"批評"},{text:"，"},{text:"我"},{text:"不但"},{text:"聆聽"},{text:"而且"},{text:"會"},{text:"虛心"},{text:"接受"},{text:"。"}] },
+                    { fullText: "為了下一代，全球暖化這個問題，各國都必須重視。", segments: [{text:"為了"},{text:"下一代"},{text:"，"},{text:"全球"},{text:"暖化"},{text:"這個"},{text:"問題"},{text:"，"},{text:"各國"},{text:"都"},{text:"必須"},{text:"重視"},{text:"。"}] },
+                    { fullText: "即使遭遇失敗，我不但不放棄，而且會更加努力。", segments: [{text:"即使"},{text:"遭遇"},{text:"失敗"},{text:"，"},{text:"我"},{text:"不但"},{text:"不放棄"},{text:"，"},{text:"而且"},{text:"會"},{text:"更加"},{text:"努力"},{text:"。"}] },
+                    { fullText: "無論結果如何，為了不留遺憾，我都盡全力努力。", segments: [{text:"無論"},{text:"結果"},{text:"如何"},{text:"，"},{text:"為了"},{text:"不"},{text:"留"},{text:"遺憾"},{text:"，"},{text:"我"},{text:"都"},{text:"盡全力"},{text:"努力"},{text:"。"}] },
+                    { fullText: "除非心態調整，否則很難把挫折當成學習。", segments: [{text:"除非"},{text:"心態"},{text:"調整"},{text:"，"},{text:"否則"},{text:"很難"},{text:"把"},{text:"挫折"},{text:"當成"},{text:"學習"},{text:"。"}] },
+                    { fullText: "他不但不氣餒，而且把失敗轉化為寶貴的經驗。", segments: [{text:"他"},{text:"不但"},{text:"不"},{text:"氣餒"},{text:"，"},{text:"而且"},{text:"把"},{text:"失敗"},{text:"轉化為"},{text:"寶貴的"},{text:"經驗"},{text:"。"}] }
+                ]
+            }
+        };
+
+        const POSITIVE_FEEDBACK = [
+            "哇！你太厲害了！🎉", "答對了！好棒喔！🌟", "太聰明了！一百分！💯", 
+            "沒錯沒錯！就是這樣！🎈", "完美的句子！✨", "你進步好多喔！🚀"
+        ];
+        const ENCOURAGE_FEEDBACK = [
+            "沒關係，再試一次看看！💪", "加油，你一定可以的！🌱", "想一下，順序換一下？🤔", 
+            "差一點點了，再挑戰一次！🔥", "慢慢來，不著急！🐢"
+        ];
+
+        // --- 主程式 ---
+        const App = () => {
+            const [view, setView] = useState('menu'); 
+            const [grade, setGrade] = useState(1);
+            const [difficulty, setDifficulty] = useState('basic');
+            
+            const [questionsQueue, setQuestionsQueue] = useState([]); 
+            const [currentQIndex, setCurrentQIndex] = useState(0);    
+            const [currentQ, setCurrentQ] = useState(null);           
+            
+            const [targetSlots, setTargetSlots] = useState([]);
+            const [sourceBank, setSourceBank] = useState([]);
+            const [status, setStatus] = useState("playing");
+            const [feedbackMsg, setFeedbackMsg] = useState("");
+            const [showModal, setShowModal] = useState(false);
+            const [isConfettiActive, setIsConfettiActive] = useState(false);
+
+            const selectGrade = (g) => { setGrade(g); setView('level'); };
+
+            // 選擇難度並開始 (隨機選取20題)
+            const selectLevel = (d) => {
+                setDifficulty(d);
+                const dataset = GAME_DATA[grade]?.[d];
+                if (dataset && dataset.length > 0) {
+                    let shuffledQuestions = [...dataset].sort(() => Math.random() - 0.5);
+                    const maxQuestions = 20; 
+                    if (shuffledQuestions.length > maxQuestions) {
+                        shuffledQuestions = shuffledQuestions.slice(0, maxQuestions);
+                    }
+                    setQuestionsQueue(shuffledQuestions);
+                    setCurrentQIndex(0);
+                    loadQuestion(shuffledQuestions[0]);
+                    setView('game');
+                } else {
+                    alert("目前題庫建置中，請選擇其他年級或難度。");
+                }
+            };
+
+            const loadQuestion = (q) => {
+                setCurrentQ(q);
+                const originalSegments = q.segments.map((seg, i) => ({
+                    ...seg, 
+                    originalIndex: i, 
+                    uid: Math.random().toString(36).substr(2, 9)
+                }));
+                setSourceBank([...originalSegments].sort(() => Math.random() - 0.5));
+                setTargetSlots([]);
+                setStatus("playing");
+                setFeedbackMsg("");
+                setShowModal(false);
+                setIsConfettiActive(false);
+            };
+
+            const handleSourceClick = (word) => {
+                if (status === "correct") return;
+                setFeedbackMsg(""); 
+                setSourceBank(prev => prev.filter(w => w.uid !== word.uid));
+                setTargetSlots(prev => [...prev, word]);
+            };
+
+            const handleTargetClick = (word) => {
+                 if (status === "correct") return;
+                 setFeedbackMsg("");
+                 setTargetSlots(prev => prev.filter(w => w.uid !== word.uid));
+                 setSourceBank(prev => [...prev, word]);
+            };
+
+            const checkAnswer = () => {
+                if (!currentQ) return;
+                const currentText = targetSlots.map(w => w.text).join("");
+                
+                // 比對時忽略標點符號，提高寬容度 (可選)
+                // 這裡採用嚴格比對，因為 segments 已經包含標點
+                if (currentText === currentQ.fullText) {
+                    setStatus("correct");
+                    const msg = POSITIVE_FEEDBACK[Math.floor(Math.random() * POSITIVE_FEEDBACK.length)];
+                    setFeedbackMsg(msg);
+                    
+                    // 修改：只播放鼓勵語，不複誦句子，且過濾圖示
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const textToSpeak = cleanTextForSpeech(msg);
+                        const u = new SpeechSynthesisUtterance(textToSpeak);
+                        u.lang = 'zh-TW';
+                        u.rate = 1; 
+                        window.speechSynthesis.speak(u);
+                    }
+                    
+                    const isFinal = currentQIndex >= questionsQueue.length - 1;
+                    if (isFinal) {
+                         startContinuousConfetti();
+                    } else {
+                         triggerOneShotConfetti();
+                    }
+                    setTimeout(() => setShowModal(true), 1500);
+                } else {
+                    setStatus("wrong");
+                    const msg = ENCOURAGE_FEEDBACK[Math.floor(Math.random() * ENCOURAGE_FEEDBACK.length)];
+                    setFeedbackMsg(msg);
+                    playSound(false, msg);
+                }
+            };
+
+            const handleNextQuestion = () => {
+                const nextIndex = currentQIndex + 1;
+                if (nextIndex < questionsQueue.length) {
+                    setCurrentQIndex(nextIndex);
+                    loadQuestion(questionsQueue[nextIndex]);
+                } else {
+                    setView('menu');
+                }
+            };
+
+            const playSound = (isSuccess, text) => {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    // 確保播放時過濾圖示
+                    const textToSpeak = cleanTextForSpeech(text);
+                    const u = new SpeechSynthesisUtterance(textToSpeak);
+                    u.lang = 'zh-TW';
+                    u.rate = 1; 
+                    window.speechSynthesis.speak(u);
+                    // 這裡不再複誦句子，只在點擊提示按鈕時讀出句子
+                }
+            };
+
+            const triggerOneShotConfetti = () => {
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            };
+
+            const startContinuousConfetti = () => {
+                setIsConfettiActive(true);
+                const duration = 15 * 1000;
+                const animationEnd = Date.now() + duration;
+                const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+                const randomInRange = (min, max) => Math.random() * (max - min) + min;
+                const interval = setInterval(function() {
+                    const timeLeft = animationEnd - Date.now();
+                    if (timeLeft <= 0) { return clearInterval(interval); }
+                    const particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                }, 250);
+            };
+
+            const playHint = () => {
+                if (!currentQ) return;
+                window.speechSynthesis.cancel();
+                // 提示語音也要過濾圖示 (雖然 fullText 通常不含圖示，但為了保險)
+                const textToSpeak = cleanTextForSpeech(currentQ.fullText);
+                const u = new SpeechSynthesisUtterance(textToSpeak);
+                u.lang = 'zh-TW';
+                u.rate = 0.75;
+                window.speechSynthesis.speak(u);
+            };
+            
+             const goHome = () => {
+                setView('menu');
+                setIsConfettiActive(false);
+             }
+
+            if (view === 'menu') {
+                return (
+                    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-sky-50">
+                        <div className="bg-white p-8 rounded-3xl shadow-xl border-4 border-sky-200 max-w-2xl w-full text-center">
+                            <h1 className="text-4xl font-bold text-sky-600 mb-2">語句重組小挑戰</h1>
+                            <p className="text-gray-500 mb-8 text-lg">請選擇年級開始練習</p>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                {[1,2,3,4,5,6].map(g => (
+                                    <button key={g} onClick={() => selectGrade(g)} className="py-6 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-2xl font-bold shadow-sm transition-transform hover:scale-105 border-2 border-sky-300">
+                                        {g} 年級
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'level') {
+                return (
+                    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-sky-50">
+                        <div className="bg-white p-8 rounded-3xl shadow-xl border-4 border-sky-200 max-w-md w-full text-center relative">
+                            <button onClick={() => setView('menu')} className="absolute top-4 left-4 p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-600 flex items-center gap-1">
+                                <IconArrowLeft size={20} /> 返回
+                            </button>
+                            <h2 className="text-3xl font-bold text-gray-800 mb-6">{grade} 年級</h2>
+                            <p className="text-gray-500 mb-6">請選擇挑戰難度</p>
+                            <div className="flex flex-col gap-4">
+                                <button onClick={() => selectLevel('basic')} className="py-4 rounded-xl bg-green-100 hover:bg-green-200 text-green-800 text-xl font-bold border-2 border-green-300 flex items-center justify-center gap-2 transition-transform active:scale-95">
+                                    🌱 基礎版
+                                </button>
+                                <button onClick={() => selectLevel('advanced')} className="py-4 rounded-xl bg-red-100 hover:bg-red-200 text-red-800 text-xl font-bold border-2 border-red-300 flex items-center justify-center gap-2 transition-transform active:scale-95">
+                                    🔥 進階版
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-4 px-2 md:px-4 max-w-5xl mx-auto">
+                    {showModal && (
+                        <LevelCompleteModal 
+                            onNext={handleNextQuestion} 
+                            onHome={goHome}
+                            isFinal={currentQIndex >= questionsQueue.length - 1}
+                        />
+                    )}
+                    <div className="w-full flex justify-between items-center mb-4 px-2">
+                        <button onClick={() => setView('level')} className="flex items-center gap-1 px-4 py-2 bg-white rounded-xl shadow-sm border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold transition-colors">
+                            <IconArrowLeft size={20} /> 返回前一步
+                        </button>
+                        <button onClick={goHome} className="flex items-center gap-1 px-4 py-2 bg-white rounded-xl shadow-sm border border-sky-200 text-sky-600 hover:bg-sky-50 font-bold transition-colors">
+                            <IconHome size={20} /> 回主畫面
+                        </button>
+                    </div>
+                    <main className="w-full bg-white rounded-3xl shadow-lg border-b-8 border-sky-200 overflow-hidden relative flex flex-col">
+                        <div className="bg-sky-50 p-4 flex flex-wrap justify-between items-center border-b border-sky-100 gap-2">
+                            <div className="flex items-center gap-2">
+                                <span className="px-3 py-1 bg-white rounded-lg text-sm font-bold text-sky-800 border border-sky-200 shadow-sm">
+                                    {grade}年級 • {difficulty === 'basic' ? '基礎' : '進階'}
+                                </span>
+                                <span className="px-3 py-1 bg-blue-50 rounded-lg text-sm font-bold text-blue-600 border border-blue-100 shadow-sm">
+                                    第 {currentQIndex + 1} / {questionsQueue.length} 題
+                                </span>
+                            </div>
+                            <button onClick={playHint} className="flex items-center gap-2 px-4 py-2 bg-sky-400 hover:bg-sky-500 text-white rounded-full transition-colors shadow-md active:scale-95">
+                                <IconVolume2 size={20} />
+                                <span className="font-bold">聽提示</span>
+                            </button>
+                        </div>
+                        <div className="flex-1 p-6 md:p-10 min-h-[250px] bg-sky-50/30 flex flex-col items-center justify-start border-b border-dashed border-sky-200">
+                            <div className="flex flex-wrap justify-center gap-3 min-h-[100px] w-full p-6 rounded-2xl bg-white border-2 border-sky-100 shadow-inner mb-6 transition-all">
+                                {targetSlots.length === 0 && (
+                                    <span className="text-gray-300 self-center mx-auto select-none flex items-center gap-2 animate-pulse">
+                                        請點擊下方詞卡 <IconArrowRight size={16} className="rotate-90"/>
+                                    </span>
+                                )}
+                                {targetSlots.map((word) => (
+                                    <WordBlock 
+                                        key={word.uid} segment={word} grade={grade} 
+                                        onClick={() => handleTargetClick(word)}
+                                        disabled={status === "correct"} 
+                                    />
+                                ))}
+                            </div>
+                            <div className="h-12 flex items-center justify-center w-full">
+                                {feedbackMsg && status !== 'correct' && (
+                                    <div className="px-6 py-2 rounded-full font-bold text-lg flex items-center gap-2 shadow-sm animate-pop-in bg-red-100 text-red-600 border border-red-200">
+                                        <IconRefreshCcw size={20}/>
+                                        {feedbackMsg}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="p-6 bg-white border-t border-gray-100">
+                            <div className="flex flex-wrap justify-center gap-3 min-h-[80px]">
+                                {sourceBank.length === 0 && targetSlots.length > 0 && status !== "correct" && (
+                                    <div className="text-center w-full py-2 animate-pop-in">
+                                        <button onClick={checkAnswer} className="px-10 py-3 bg-green-500 hover:bg-green-600 text-white rounded-full font-bold text-xl shadow-lg shadow-green-200 transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 mx-auto">
+                                            <IconCheck size={24} /> 檢查答案
+                                        </button>
+                                    </div>
+                                )}
+                                {sourceBank.map((word) => (
+                                    <WordBlock key={word.uid} segment={word} grade={grade} onClick={() => handleSourceClick(word)} />
+                                ))}
+                            </div>
+                        </div>
+                        <div className="bg-gray-50 p-3 flex justify-center items-center border-t border-gray-200">
+                            <button onClick={() => loadQuestion(currentQ)} className="text-gray-500 hover:text-sky-500 flex items-center gap-1 text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
+                                <IconRefreshCcw size={16} /> 重置本題
+                            </button>
+                        </div>
+                    </main>
+                    <footer className="mt-6 text-center text-gray-400 text-sm">
+                        <p>國小語文學習輔助系統 • 特教專用版</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
